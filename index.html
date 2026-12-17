@@ -53,6 +53,9 @@ button:hover{border-color:var(--acc)}
 .ep{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
 .ep label{display:grid;gap:3px;font-size:12px;min-width:0}
 .ep input{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:7px 9px}
+#eppick[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--panel)}
+.hint{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);pointer-events:none;background:#e60012;color:#fff;padding:6px 12px;border-radius:6px;font-size:13px;font-weight:700;white-space:nowrap;z-index:3}
+#svg.pick,#svg.pick .rg .h{cursor:crosshair}
 #msg{font-size:12px;color:var(--mut);min-height:1.2em}
 @media (max-width:800px){.wrap{grid-template-columns:minmax(0,1fr)}.map{height:58vh;min-height:360px}.list{height:340px}}
 </style>
@@ -63,14 +66,15 @@ button:hover{border-color:var(--acc)}
   <div class="views" id="views"></div>
   <div class="leg"><div><i style="background:var(--major)"></i>大津波警報</div><div><i style="background:var(--warn)"></i>津波警報</div><div><i style="background:var(--adv)"></i>津波注意報</div></div>
   <div class="tip" id="tip" hidden></div>
+  <div class="hint" id="hint" hidden>震源地にしたい場所をタップ</div>
  </div>
  <div class="side">
   <div><div class="lab">塗る種類（キー 1・2・3・0）</div><div class="lv" id="lv"></div></div>
   <div class="row"><button id="undo">元に戻す</button><button id="clear">全部消す</button><button id="png" hidden>PNGで保存</button>
    <label><input type="checkbox" id="blink"> 大津波警報を点滅</label></div>
   <form id="epf" novalidate><div class="lab">震源地</div>
-   <div class="ep"><label>緯度（北緯）<input id="lat" inputmode="decimal" placeholder="38.1"></label><label>経度（東経）<input id="lon" inputmode="decimal" placeholder="142.9"></label></div>
-   <div class="row"><button>震源を表示</button><button type="button" id="epdel">震源を消す</button></div></form>
+   <div class="ep"><label>緯度（北緯）<input id="lat" placeholder="38.1"></label><label>経度（東経）<input id="lon" placeholder="142.9"></label></div>
+   <div class="row"><button>震源を表示</button><button type="button" id="eppick" aria-pressed="false">手動で震源地を選択</button><button type="button" id="epdel">震源を消す</button></div></form>
   <div id="msg" role="status">海岸線をクリックすると塗れます。同じ種類でもう一度押すと消えます。</div>
   <input id="q" type="search" placeholder="予報区を検索（例: 三陸、高知）">
   <div class="list" id="list"></div>
@@ -96,11 +100,14 @@ let E=null;try{E=JSON.parse(localStorage.tsuEp||'null')}catch(e){}
 function ap(){g.setAttribute('transform',`translate(${T.x} ${T.y}) scale(${T.k})`);const m=$('#ep');m.setAttribute('display',E?'inline':'none');if(E)m.setAttribute('transform',`translate(${T.x+px(E[1])*T.k} ${T.y+py(E[0])*T.k})`)}
 function setEp(v){E=v;try{localStorage.tsuEp=JSON.stringify(E)}catch(e){}ap()}
 if(E){$('#lat').value=E[0];$('#lon').value=E[1]}
-const num=id=>{const t=$(id).value.normalize('NFKC').replace(/[°度NE\s]/gi,'');return t?Number(t):NaN};
+const num=id=>{let t=$(id).value.normalize('NFKC').trim().replace(/[NE北緯東経\s]/gi,'');
+ const m=t.match(/^(-?)(\d+(?:\.\d+)?)[°度](?:(\d+(?:\.\d+)?)['’′分])?(?:(\d+(?:\.\d+)?)(?:["”″秒]|''))?$/);
+ if(m){if(+m[3]>=60||+m[4]>=60)return NaN;const v=Math.round((+m[2]+(+m[3]||0)/60+(+m[4]||0)/3600)*1000)/1000;return m[1]?-v:v}
+ return t?Number(t):NaN};
 $('#epf').onsubmit=e=>{e.preventDefault();const a=num('#lat'),o=num('#lon');
  if(!(a>=-90&&a<=90)){$('#msg').textContent='緯度は -90〜90 の数字で入力してください（例: 38.1）';return}
  if(!(o>=-180&&o<=180)){$('#msg').textContent='経度は -180〜180 の数字で入力してください（例: 142.9）';return}
- setEp([a,o]);const x=T.x+px(o)*T.k,y=T.y+py(a)*T.k,w=svg.clientWidth,h=svg.clientHeight;
+ $('#lat').value=a;$('#lon').value=o;setEp([a,o]);const x=T.x+px(o)*T.k,y=T.y+py(a)*T.k,w=svg.clientWidth,h=svg.clientHeight;
  if(x<20||y<20||x>w-20||y>h-20){T.x+=w/2-x;T.y+=h/2-y;ap()}
  $('#msg').textContent=`震源を表示しました（北緯${a}度、東経${o}度）`};
 $('#epdel').onclick=()=>{setEp(null);$('#lat').value=$('#lon').value='';$('#msg').textContent='震源を消しました。'};
@@ -117,8 +124,15 @@ window.addEventListener('pointermove',e=>{if(!P.has(e.pointerId))return;const o=
  else if(P.size==2){const q=[...P].find(a=>a[0]!=e.pointerId)[1],b=svg.getBoundingClientRect();
   zoom(Math.hypot(n[0]-q[0],n[1]-q[1])/(Math.hypot(o[0]-q[0],o[1]-q[1])||1),(n[0]+q[0])/2-b.left,(n[1]+q[1])/2-b.top)}
  P.set(e.pointerId,n)});
-const end=e=>{if(!P.delete(e.pointerId))return;if(e.type=='pointerup'&&!P.size&&moved<6&&down)set([down.dataset.c]);svg.classList.remove('drag')};
+const end=e=>{if(!P.delete(e.pointerId))return;if(e.type=='pointerup'&&!P.size&&moved<6){if(picking){if(svg.contains(e.target))pickAt(e.clientX,e.clientY)}else if(down)set([down.dataset.c])}svg.classList.remove('drag')};
 window.addEventListener('pointerup',end);window.addEventListener('pointercancel',end);
+let picking=false;
+function setPick(on){picking=on;$('#eppick').setAttribute('aria-pressed',on);$('#eppick').textContent=on?'選択をやめる':'手動で震源地を選択';$('#hint').hidden=!on;svg.classList.toggle('pick',on)}
+function pickAt(cx,cy){const b=svg.getBoundingClientRect(),r1=v=>Math.round(v*1000)/1000;
+ const o=r1((cx-b.left-T.x)/T.k/px(1)),a=r1((cy-b.top-T.y)/T.k/py(1));
+ $('#lat').value=a;$('#lon').value=o;setEp([a,o]);setPick(false);$('#msg').textContent=`震源を表示しました（北緯${a}度、東経${o}度）`}
+$('#eppick').onclick=()=>{setPick(!picking);if(picking)document.querySelector('.map').scrollIntoView({block:'nearest',behavior:'smooth'})};
+addEventListener('keydown',e=>{if(e.key=='Escape'&&picking)setPick(false)});
 function build(){
  const lp=document.createElementNS(NS,'path');lp.setAttribute('class','land');lp.setAttribute('d',D.land.map(l=>path(l,1)).join(''));g.append(lp);
  R=D.r.map(r=>{const e=document.createElementNS(NS,'g');e.setAttribute('class','rg');e.dataset.c=r.c;const d=r.l.map(l=>path(l)).join('');
