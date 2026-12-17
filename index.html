@@ -44,19 +44,22 @@ button:hover{border-color:var(--acc)}
 .lv button[aria-pressed=true]{border-color:var(--fg)}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 #q{width:100%;box-sizing:border-box;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:7px 9px}
-.list{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow-y:auto;height:max(220px,calc(82vh - 410px))}
+.list{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow-y:auto;height:max(220px,calc(82vh - 550px))}
 .gh{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 4px 10px;position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);font-weight:700;font-size:12px}
 .gh button{padding:2px 7px;font-size:11px;font-weight:400}
 .it{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:0;border-radius:0;padding:6px 10px;font-size:13px}
 .it:hover{background:var(--bg)}
 .it i{flex:none;width:22px;height:12px;border-radius:3px;border:1px solid var(--line)}
+.ep{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.ep label{display:grid;gap:3px;font-size:12px;min-width:0}
+.ep input{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:7px 9px}
 #msg{font-size:12px;color:var(--mut);min-height:1.2em}
 @media (max-width:800px){.wrap{grid-template-columns:minmax(0,1fr)}.map{height:58vh;min-height:360px}.list{height:340px}}
 </style>
 <h1>津波警報マップ作成</h1>
 <div class="wrap">
  <div class="map" id="map">
-  <svg id="svg" aria-label="津波予報区の地図"><g id="g"></g></svg>
+  <svg id="svg" aria-label="津波予報区の地図"><g id="g"></g><g id="ep" display="none" pointer-events="none"><path d="M-10-10L10 10M-10 10L10-10" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M-10-10L10 10M-10 10L10-10" stroke="#e60012" stroke-width="4.5" stroke-linecap="round" fill="none"/></g></svg>
   <div class="views" id="views"></div>
   <div class="leg"><div><i style="background:var(--major)"></i>大津波警報</div><div><i style="background:var(--warn)"></i>津波警報</div><div><i style="background:var(--adv)"></i>津波注意報</div></div>
   <div class="tip" id="tip" hidden></div>
@@ -65,6 +68,9 @@ button:hover{border-color:var(--acc)}
   <div><div class="lab">塗る種類（キー 1・2・3・0）</div><div class="lv" id="lv"></div></div>
   <div class="row"><button id="undo">元に戻す</button><button id="clear">全部消す</button><button id="png" hidden>PNGで保存</button>
    <label><input type="checkbox" id="blink"> 大津波警報を点滅</label></div>
+  <form id="epf" novalidate><div class="lab">震源地</div>
+   <div class="ep"><label>緯度（北緯）<input id="lat" inputmode="decimal" placeholder="38.1"></label><label>経度（東経）<input id="lon" inputmode="decimal" placeholder="142.9"></label></div>
+   <div class="row"><button>震源を表示</button><button type="button" id="epdel">震源を消す</button></div></form>
   <div id="msg" role="status">海岸線をクリックすると塗れます。同じ種類でもう一度押すと消えます。</div>
   <input id="q" type="search" placeholder="予報区を検索（例: 三陸、高知）">
   <div class="list" id="list"></div>
@@ -86,7 +92,18 @@ function paint(){R.forEach(r=>{const v=st[r.c]||0;r.el.dataset.l=v;r.el.classLis
 function set(cs){hist.push({...st});const all=cs.every(c=>(st[c]||0)==cur);cs.forEach(c=>{if(!cur||all)delete st[c];else st[c]=cur});paint()}
 function hov(r,on){r.el.classList.toggle('hov',on)}
 const svg=$('#svg'),g=$('#g'),tip=$('#tip');let T={k:1,x:0,y:0};
-function ap(){g.setAttribute('transform',`translate(${T.x} ${T.y}) scale(${T.k})`)}
+let E=null;try{E=JSON.parse(localStorage.tsuEp||'null')}catch(e){}
+function ap(){g.setAttribute('transform',`translate(${T.x} ${T.y}) scale(${T.k})`);const m=$('#ep');m.setAttribute('display',E?'inline':'none');if(E)m.setAttribute('transform',`translate(${T.x+px(E[1])*T.k} ${T.y+py(E[0])*T.k})`)}
+function setEp(v){E=v;try{localStorage.tsuEp=JSON.stringify(E)}catch(e){}ap()}
+if(E){$('#lat').value=E[0];$('#lon').value=E[1]}
+const num=id=>{const t=$(id).value.normalize('NFKC').replace(/[°度NE\s]/gi,'');return t?Number(t):NaN};
+$('#epf').onsubmit=e=>{e.preventDefault();const a=num('#lat'),o=num('#lon');
+ if(!(a>=-90&&a<=90)){$('#msg').textContent='緯度は -90〜90 の数字で入力してください（例: 38.1）';return}
+ if(!(o>=-180&&o<=180)){$('#msg').textContent='経度は -180〜180 の数字で入力してください（例: 142.9）';return}
+ setEp([a,o]);const x=T.x+px(o)*T.k,y=T.y+py(a)*T.k,w=svg.clientWidth,h=svg.clientHeight;
+ if(x<20||y<20||x>w-20||y>h-20){T.x+=w/2-x;T.y+=h/2-y;ap()}
+ $('#msg').textContent=`震源を表示しました（北緯${a}度、東経${o}度）`};
+$('#epdel').onclick=()=>{setEp(null);$('#lat').value=$('#lon').value='';$('#msg').textContent='震源を消しました。'};
 function fit(b){const w=svg.clientWidth,h=svg.clientHeight,x0=px(b[0]),x1=px(b[2]),y0=py(b[3]),y1=py(b[1]);
  T.k=Math.min(w/(x1-x0),h/(y1-y0));T.x=(w-(x0+x1)*T.k)/2;T.y=(h-(y0+y1)*T.k)/2;ap()}
 const V=[['全国',[122.5,23.8,146.5,45.8]],['北海道',[139,41.2,146.2,45.7]],['東北',[138.5,36.7,142.5,41.7]],['関東・東海',[136,33.8,141.3,37.2]],['西日本',[128.3,30.7,137.2,36.3]],['沖縄',[122.6,23.8,131.6,28]],['小笠原',[138,23.8,144,35.8]]];
@@ -121,7 +138,7 @@ $('#q').oninput=()=>{list();paint()};
 $('#undo').onclick=()=>{if(hist.length){st=hist.pop();paint()}};
 $('#clear').onclick=()=>{if(Object.keys(st).length){hist.push({...st});st={};paint()}};
 $('#blink').onchange=e=>document.body.classList.toggle('blink',e.target.checked);
-addEventListener('keydown',e=>{if(e.target.id=='q'||e.ctrlKey||e.metaKey)return;const o=L.find(o=>o.k==e.key);if(o){cur=o.v;levels()}});
+addEventListener('keydown',e=>{if(e.target.matches('input')||e.ctrlKey||e.metaKey)return;const o=L.find(o=>o.k==e.key);if(o){cur=o.v;levels()}});
 function render(){const s=2,w=svg.clientWidth,h=svg.clientHeight,c=document.createElement('canvas');c.width=w*s;c.height=h*s;
  const x=c.getContext('2d');x.scale(s,s);x.fillStyle='#0b1b33';x.fillRect(0,0,w,h);
  x.save();x.translate(T.x,T.y);x.scale(T.k,T.k);x.lineJoin=x.lineCap='round';
@@ -129,6 +146,7 @@ function render(){const s=2,w=svg.clientWidth,h=svg.clientHeight,c=document.crea
  const C=['#8fa0b6','#faf500','#ff2800','#c800ff'];
  for(const l of[0,1,2,3])for(const r of R)if((st[r.c]||0)==l){x.strokeStyle=C[l];x.globalAlpha=l?1:.55;x.lineWidth=(l?3:1.6)/T.k;x.stroke(new Path2D(r.el.firstChild.getAttribute('d')))}
  x.restore();x.globalAlpha=1;
+ if(E){const ex=T.x+px(E[1])*T.k,ey=T.y+py(E[0])*T.k;x.lineCap='round';for(const[c,lw]of[['#fff',8],['#e60012',4.5]]){x.strokeStyle=c;x.lineWidth=lw;x.beginPath();x.moveTo(ex-10,ey-10);x.lineTo(ex+10,ey+10);x.moveTo(ex-10,ey+10);x.lineTo(ex+10,ey-10);x.stroke()}}
  const bw=150,bh=82,bx=w-bw-8,by=h-bh-8;x.fillStyle='rgba(0,0,0,.75)';x.fillRect(bx,by,bw,bh);x.font='12px '+getComputedStyle(document.body).fontFamily;x.textBaseline='middle';
  [['大津波警報',3],['津波警報',2],['津波注意報',1]].forEach(([n,l],i)=>{const y=by+19+i*22;x.fillStyle=C[l];x.fillRect(bx+10,y-3,26,6);x.fillStyle='#fff';x.fillText(n,bx+45,y)});
  return new Promise(r=>c.toBlob(r,'image/png'))}
