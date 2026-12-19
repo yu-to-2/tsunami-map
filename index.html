@@ -62,7 +62,7 @@ button:hover{border-color:var(--acc)}
 <h1>津波警報マップ作成</h1>
 <div class="wrap">
  <div class="map" id="map">
-  <svg id="svg" aria-label="津波予報区の地図"><g id="g"></g><g id="ep" display="none" pointer-events="none"><path d="M-10-10L10 10M-10 10L10-10" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M-10-10L10 10M-10 10L10-10" stroke="#e60012" stroke-width="4.5" stroke-linecap="round" fill="none"/></g></svg>
+  <svg id="svg" aria-label="津波予報区の地図"><g id="g"></g><g id="ep" display="none" pointer-events="none"><path d="M-10-10L10 10M-10 10L10-10" stroke="#FFFF00" stroke-width="8" stroke-linecap="square" fill="none"/><path d="M-10-10L10 10M-10 10L10-10" stroke="#e60012" stroke-width="4.5" stroke-linecap="square" fill="none"/></g></svg>
   <div class="views" id="views"></div>
   <div class="leg"><div><i style="background:var(--major)"></i>大津波警報</div><div><i style="background:var(--warn)"></i>津波警報</div><div><i style="background:var(--adv)"></i>津波注意報</div></div>
   <div class="tip" id="tip" hidden></div>
@@ -160,7 +160,7 @@ function render(){const s=2,w=svg.clientWidth,h=svg.clientHeight,c=document.crea
  const C=['#8fa0b6','#faf500','#ff2800','#c800ff'];
  for(const l of[0,1,2,3])for(const r of R)if((st[r.c]||0)==l){x.strokeStyle=C[l];x.globalAlpha=l?1:.55;x.lineWidth=(l?3:1.6)/T.k;x.stroke(new Path2D(r.el.firstChild.getAttribute('d')))}
  x.restore();x.globalAlpha=1;
- if(E){const ex=T.x+px(E[1])*T.k,ey=T.y+py(E[0])*T.k;x.lineCap='round';for(const[c,lw]of[['#fff',8],['#e60012',4.5]]){x.strokeStyle=c;x.lineWidth=lw;x.beginPath();x.moveTo(ex-10,ey-10);x.lineTo(ex+10,ey+10);x.moveTo(ex-10,ey+10);x.lineTo(ex+10,ey-10);x.stroke()}}
+ if(E){const ex=T.x+px(E[1])*T.k,ey=T.y+py(E[0])*T.k;x.lineCap='square';for(const[c,lw]of[['#FFFF00',8],['#e60012',4.5]]){x.strokeStyle=c;x.lineWidth=lw;x.beginPath();x.moveTo(ex-10,ey-10);x.lineTo(ex+10,ey+10);x.moveTo(ex-10,ey+10);x.lineTo(ex+10,ey-10);x.stroke()}}
  const bw=150,bh=82,bx=w-bw-8,by=h-bh-8;x.fillStyle='rgba(0,0,0,.75)';x.fillRect(bx,by,bw,bh);x.font='12px '+getComputedStyle(document.body).fontFamily;x.textBaseline='middle';
  [['大津波警報',3],['津波警報',2],['津波注意報',1]].forEach(([n,l],i)=>{const y=by+19+i*22;x.fillStyle=C[l];x.fillRect(bx+10,y-3,26,6);x.fillStyle='#fff';x.fillText(n,bx+45,y)});
  return new Promise(r=>c.toBlob(r,'image/png'))}
